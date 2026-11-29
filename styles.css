@@ -130,6 +130,16 @@ body {
   font-weight: 500;
 }
 .dark .help-button { color: #d4d4d8; }
+.help-button svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .menu-button {
   color: #57534e;
 }

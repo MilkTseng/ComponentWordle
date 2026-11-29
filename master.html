@@ -16,11 +16,47 @@
   </div>
   <div class="master-app">
     <header class="master-header">
+      <button id="rules-button" class="rules-button" type="button" aria-label="規則" title="規則" aria-expanded="false" aria-controls="rules-popover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.4 2.4 0 1 1 3.5 2.1c-.75.4-1.1.8-1.1 1.9M12 17h.01"/></svg></button>
+      <div id="rules-popover" class="rules-modal" hidden>
+        <section class="rules-dialog" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+          <header class="rules-dialog-header">
+            <h2 id="rules-title">組字達人規則</h2>
+            <button id="rules-close-button" class="rules-close-button" type="button" aria-label="關閉規則">✕</button>
+          </header>
+          <ol class="rules-sections">
+            <li>
+              <strong>目標</strong>
+              <p>使用提供的 20 個部件，盡可能組出更多不同的字。</p>
+            </li>
+            <li>
+              <strong>得分</strong>
+              <p>使用 n 個部件組出一個字，可得 n 分。</p>
+            </li>
+            <li>
+              <strong>組字原則</strong>
+              <ul>
+                <li>部件不可穿過彼此（例如：「木 + 口」不能變成「束」）</li>
+                <li>部件可單純相黏（例如：木 + 口 = 杏）</li>
+                <li>部件不可共用筆畫（例如：「口 + 口」不能變成「日」）</li>
+                <li>筆順無法決定先後者無法組合（例如：「口 + 一」不能變成「日」）</li>
+                <li>能組出的字以<a href="https://dict.concised.moe.edu.tw/search.jsp?md=1" target="_blank" rel="noopener noreferrer">《簡編本》</a>有收錄者為準</li>
+                <li>參考資料：<a href="https://www.cns11643.gov.tw/search.jsp?ID=7" target="_blank" rel="noopener noreferrer">《全字庫》</a></li>
+              </ul>
+            </li>
+            <li>
+              <strong>提示</strong>
+              <ul>
+                <li>每次達成進度即可獲得提示點數，第 n 個進度可得 n+1 點</li>
+                <li>使用提示點數，可隨機獲得一個尚未組出的字的注音</li>
+              </ul>
+            </li>
+          </ol>
+        </section>
+      </div>
       <div class="stats-wrap">
         <button id="stats-button" class="stats-button" type="button" aria-label="統計資料" aria-expanded="false" aria-controls="stats-popover">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 16v-4m4 4V8m4 8v-6m4 6V4"/></svg>
         </button>
-        <strong id="stats-total" class="stats-total">0/0</strong>
         <section id="stats-popover" class="stats-popover" hidden aria-label="組字統計">
           <h2>組字數量統計</h2>
           <table>

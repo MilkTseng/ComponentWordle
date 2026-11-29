@@ -97,6 +97,7 @@
         score += partCount;
       });
     }
+    document.querySelector('.stats-wrap')?.classList.toggle('has-submitted', characters.size > 0);
     if (Array.isArray(saved.parts)) {
       parts.push(...saved.parts.filter(part => availableParts.has(part)).slice(0, maxParts));
     }
@@ -105,7 +106,9 @@
       saved.hintMilestones.forEach(threshold => {
         if (milestoneThresholds.has(Number(threshold))) hintMilestones.add(Number(threshold));
       });
-      hintCount = Number.isInteger(saved.hints) ? Math.max(0, saved.hints) : hintMilestones.size * 2;
+      hintCount = Number.isInteger(saved.hints)
+        ? Math.max(0, saved.hints)
+        : [...milestoneThresholds].reduce((sum, threshold, index) => sum + (hintMilestones.has(threshold) ? index + 2 : 0), 0);
     }
     if (Array.isArray(saved.hintedCharacters)) {
       saved.hintedCharacters.forEach(char => {
@@ -119,7 +122,18 @@
           ? hint.readings.filter(reading => typeof reading === 'string' && reading)
           : (zhuyinByChar.get(hint.char) || []);
         if (!readings.length) return;
-        revealedHints.push({ char: hint.char, readings });
+        const minimumPartCount = Number(hint.minimumPartCount) === 2 ? 2 : 3;
+        const storedPartCount = Number(hint.partCount);
+        const partCount = Number.isInteger(storedPartCount)
+          && (minimumPartCount === 2 ? storedPartCount === 2 : storedPartCount >= 3)
+          ? storedPartCount
+          : getHintPartCount(hint.char, minimumPartCount);
+        revealedHints.push({
+          char: hint.char,
+          readings,
+          minimumPartCount,
+          partCount,
+        });
         hintedCharacters.add(hint.char);
       });
     }
@@ -233,6 +247,7 @@
       submittedByPartCount.get(parts.length).add(word.char);
       collectedWords.push(word);
     });
+    document.querySelector('.stats-wrap')?.classList.add('has-submitted');
     score += pointsEarned * submittedWords.length;
     renderCollectedWords(new Set(submittedWords));
     emptyMessage.hidden = true;
@@ -311,19 +326,8 @@
     });
     currentMilestone?.classList.add('is-current');
 
-    let displayedPercentage = percentage;
-    if (currentMilestone && percentage < 100 && track.clientWidth) {
-      const threshold = Number(currentMilestone.dataset.threshold);
-      const currentIndex = milestones.indexOf(currentMilestone);
-      const nextThreshold = currentIndex < milestones.length - 1
-        ? Number(milestones[currentIndex + 1].dataset.threshold)
-        : 100;
-      const markerWidthPercent = (currentMilestone.getBoundingClientRect().width / track.clientWidth) * 100;
-      const intervalProgress = Math.max(0, Math.min(1, (percentage - threshold) / (nextThreshold - threshold)));
-      const markerOffset = markerWidthPercent * (1 - intervalProgress);
-      displayedPercentage = Math.min(100, percentage + markerOffset);
-    }
-    document.getElementById('score-fill').style.width = `${displayedPercentage}%`;
+    // Keep the fill endpoint at the milestone center; its rounded cap meets the marker's left edge.
+    document.getElementById('score-fill').style.width = `${percentage}%`;
   }
 
   function getMilestoneThresholds() {
@@ -343,14 +347,14 @@
     if (!maxScore) return 0;
     const percentage = Math.min(100, (score / maxScore) * 100);
     let newlyReached = 0;
-    getMilestoneThresholds().forEach(threshold => {
+    getMilestoneThresholds().forEach((threshold, index) => {
       if (percentage < threshold || hintMilestones.has(threshold)) return;
       hintMilestones.add(threshold);
-      newlyReached += 1;
+      newlyReached += index + 2;
     });
     if (!newlyReached) return 0;
 
-    const earned = newlyReached * 2;
+    const earned = newlyReached;
     hintCount += earned;
     updateHintCount();
     if (notify) showToast(`達成進度，獲得 ${earned} 個注音提示`);
@@ -367,16 +371,18 @@
       row.className = 'hint-result';
       const label = document.createElement('span');
       label.className = 'hint-result-label';
-      label.textContent = `提示 ${index + 1}`;
+      const partCountLabel = `${hint.partCount || hint.minimumPartCount} 個部件`;
+      label.textContent = `提示 ${index + 1}（${partCountLabel}）`;
       const readings = document.createElement('strong');
       readings.className = 'hint-result-readings';
       readings.textContent = hint.readings.join('／');
       row.append(label, readings);
       list.appendChild(row);
     });
+    list.scrollTop = list.scrollHeight;
 
-    twoPartButton.disabled = hintCount < 1 || getUncollectedHintTargets(2).length === 0;
-    threePlusButton.disabled = hintCount < 2 || getUncollectedHintTargets(3).length === 0;
+    twoPartButton.disabled = hintCount < 1 || getUnhintedHintTargets(2).length === 0;
+    threePlusButton.disabled = hintCount < 2 || getUnhintedHintTargets(3).length === 0;
   }
 
   function openHintModal() {
@@ -421,27 +427,40 @@
     );
   }
 
+  function getUnhintedHintTargets(minimumPartCount) {
+    return getUncollectedHintTargets(minimumPartCount)
+      .filter(char => !hintedCharacters.has(char));
+  }
+
+  function getHintPartCount(char, minimumPartCount) {
+    return [...allByPartCount.entries()]
+      .filter(([partCount, chars]) => chars.has(char)
+        && (minimumPartCount === 2 ? partCount === 2 : partCount >= 3))
+      .map(([partCount]) => partCount)
+      .sort((left, right) => left - right)[0] || minimumPartCount;
+  }
+
   function giveZhuyinHint(minimumPartCount) {
     const cost = minimumPartCount === 2 ? 1 : 2;
     if (hintCount < cost) {
       renderHintModal();
       return;
     }
-    const uncollected = getUncollectedHintTargets(minimumPartCount);
-    if (!uncollected.length) {
+    const candidates = getUnhintedHintTargets(minimumPartCount);
+    if (!candidates.length) {
       renderHintModal();
       return;
     }
 
-    let candidates = uncollected.filter(char => !hintedCharacters.has(char));
-    if (!candidates.length) {
-      hintedCharacters.clear();
-      candidates = uncollected;
-    }
     const char = candidates[Math.floor(Math.random() * candidates.length)];
     const readings = [...zhuyinByChar.get(char)];
     hintedCharacters.add(char);
-    revealedHints.push({ char, readings, minimumPartCount });
+    revealedHints.push({
+      char,
+      readings,
+      minimumPartCount,
+      partCount: getHintPartCount(char, minimumPartCount),
+    });
     hintCount -= cost;
     updateHintCount();
     saveProgress();
@@ -464,7 +483,6 @@
       body.appendChild(row);
     });
     const ratio = `${characters.size}/${allCharacters.size}`;
-    document.getElementById('stats-total').textContent = ratio;
     document.getElementById('stats-grand-total').textContent = `${ratio} 個字`;
   }
 
@@ -521,6 +539,17 @@
     document.getElementById('hint-close-button').addEventListener('click', closeHintModal);
     document.getElementById('hint-2part-button').addEventListener('click', () => giveZhuyinHint(2));
     document.getElementById('hint-3plus-button').addEventListener('click', () => giveZhuyinHint(3));
+    const rulesButton = document.getElementById('rules-button');
+    const rulesPopover = document.getElementById('rules-popover');
+    rulesButton.addEventListener('click', () => {
+      rulesPopover.hidden = !rulesPopover.hidden;
+      rulesButton.setAttribute('aria-expanded', String(!rulesPopover.hidden));
+    });
+    document.getElementById('rules-close-button').addEventListener('click', () => {
+      rulesPopover.hidden = true;
+      rulesButton.setAttribute('aria-expanded', 'false');
+      rulesButton.focus({ preventScroll: true });
+    });
     document.getElementById('theme-button').addEventListener('click', () => {
       document.documentElement.classList.toggle('dark');
       close();
@@ -539,6 +568,13 @@
     document.addEventListener('click', event => {
       if (!event.target.closest('.menu-wrap')) close();
       if (!event.target.closest('.stats-wrap')) closeStats();
+      if (!event.target.closest('.rules-button') && !event.target.closest('.rules-dialog')) {
+        rulesPopover.hidden = true;
+        rulesButton.setAttribute('aria-expanded', 'false');
+      }
+      if (event.target === rulesPopover) {
+        rulesButton.focus({ preventScroll: true });
+      }
       if (!document.getElementById('hint-modal').hidden
         && !event.target.closest('.hint-wrap')
         && !event.target.closest('.hint-dialog')) closeHintModal();
@@ -547,6 +583,9 @@
       if (event.key === 'Escape') {
         close();
         closeStats();
+        rulesPopover.hidden = true;
+        rulesButton.setAttribute('aria-expanded', 'false');
+        rulesButton.focus({ preventScroll: true });
         if (!document.getElementById('hint-modal').hidden) closeHintModal();
       }
     });
