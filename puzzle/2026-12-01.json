@@ -30,8 +30,8 @@
   ],
   "keyboardRows": [
     [
-      { "comp": "刀", "variant": "刂" },
-      { "comp": "人", "variant": "亻" },
+      { "comp": "刀", "variant": ["刂"] },
+      { "comp": "人", "variant": ["亻", "𠆢"] },
       { "comp": "又" },
       { "comp": "女" },
       { "comp": "口" },
@@ -42,9 +42,9 @@
       { "comp": "方" },
       { "comp": "木" },
       { "comp": "𡈼" },
-      { "comp": "心", "variant": "忄/⺗" },
-      { "comp": "手", "variant": "扌" },
-      { "comp": "水", "variant": "氵/氺" },
+      { "comp": "心", "variant": ["忄", "⺗"] },
+      { "comp": "手", "variant": ["扌"] },
+      { "comp": "水", "variant": ["氵", "氺"] },
       { "comp": "禾" }
     ],
     [

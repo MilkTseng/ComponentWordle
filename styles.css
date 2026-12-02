@@ -227,6 +227,9 @@ body {
   justify-content: center;
   gap: var(--board-gap);
 }
+#board[hidden] {
+  display: none;
+}
 .board-row {
   display: flex;
   align-items: center;
@@ -548,4 +551,12 @@ html:not(.dark) .tile-absent { background: var(--status-absent-light); }
 }
 .dark #result-status-text {
   color: #d4d4d8;
+}
+
+.next-puzzle-time {
+  flex: 0 0 auto;
+  padding: 3px 12px;
+  text-align: center;
+  font-size: 11px;
+  opacity: .6;
 }

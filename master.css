@@ -113,11 +113,15 @@ html.dark .master-header {
   background: #121213;
 }
 
+.master-header h1,
+.completion-title-name {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  font-weight: 700;
+}
+
 .master-header h1 {
   margin: 0;
-  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   font-size: 24px;
-  font-weight: 700;
   letter-spacing: .08em;
   white-space: nowrap;
 }
@@ -441,36 +445,36 @@ html.dark .game-menu button:focus-visible {
   font-weight: 700;
 }
 
-.stats-popover table {
+.stats-panel table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
-.stats-popover th,
-.stats-popover td {
+.stats-panel th,
+.stats-panel td {
   padding: 7px 5px;
   border-bottom: 1px solid #e7e5e4;
   text-align: left;
 }
 
-.stats-popover tr > :last-child {
+.stats-panel tr > :last-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.stats-popover thead,
-.stats-popover tfoot {
+.stats-panel thead,
+.stats-panel tfoot {
   color: #78716c;
 }
 
-html.dark .stats-popover th,
-html.dark .stats-popover td {
+html.dark .stats-panel th,
+html.dark .stats-panel td {
   border-color: #3f3f46;
 }
 
-html.dark .stats-popover thead,
-html.dark .stats-popover tfoot {
+html.dark .stats-panel thead,
+html.dark .stats-panel tfoot {
   color: #a1a1aa;
 }
 
@@ -514,7 +518,7 @@ html.dark .stats-popover tfoot {
   max-height: 50dvh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
   padding: 12px;
   border: 1px solid #e7e5e4;
   border-radius: 12px;
@@ -658,6 +662,7 @@ html.dark .hint-result-readings {
 
 .hint-options {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 5px;
 }
@@ -724,7 +729,7 @@ html.dark .hint-option {
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  padding: 10px 12px 4px;
+  padding: 6px 12px 4px;
 }
 
 .scorebar {
@@ -743,6 +748,12 @@ html.dark .hint-option {
   height: 42px;
   align-items: flex-start;
   gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .score-label {
@@ -783,6 +794,7 @@ html.dark .score-track {
 }
 
 #score-fill {
+  display: block;
   width: 0;
   height: 100%;
   border-radius: inherit;
@@ -1207,4 +1219,127 @@ html.dark .toast {
   .kb-variant {
     font-size: .6875rem;
   }
+}
+
+
+.next-progress-popover {
+  position: absolute;
+  z-index: 4;
+  top: var(--popover-top, 100%);
+  left: var(--popover-left, 50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #fff;
+  color: #292524;
+  box-shadow: 0 8px 20px #0002;
+}
+
+.next-progress-popover.has-pointer {
+  transform: none;
+}
+
+.next-progress-popover.has-pointer::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: calc(var(--pointer-left) - 1px);
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%) rotate(45deg);
+  border-top: 1px solid;
+  border-left: 1px solid;
+  border-color: inherit;
+  background: inherit;
+}
+
+.completion-dialog {
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 18px;
+  border: 1px solid #e7e5e4;
+  border-radius: 14px;
+  background: #fff;
+  color: #292524;
+  box-shadow: 0 12px 32px #0003;
+}
+
+.completion-dialog::backdrop {
+  background: #0007;
+}
+
+html.dark :is(.next-progress-popover, .completion-dialog) {
+  border-color: #52525b;
+  background: #18181b;
+  color: #f4f4f5;
+}
+
+.completion-header {
+  text-align: center;
+}
+
+.completion-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.completion-header h2 > * {
+  display: block;
+}
+
+.completion-title-name {
+  padding-block: 12px;
+  font-size: 32px;
+}
+
+.keyboard button:disabled,
+.submit-key:disabled {
+  cursor: default;
+  opacity: .6;
+  transform: none;
+}
+
+.completion-dialog h3 {
+  margin: 16px 0 6px;
+  font-size: 14px;
+}
+
+.completion-hint-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.completion-hint-count .hint-balance svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  overflow: visible;
+}
+
+.completion-summary {
+  margin: 0 0 6px;
+  text-align: center;
+}
+
+.next-puzzle-time {
+  flex: 0 0 auto;
+  padding: 3px 12px 0;
+  text-align: center;
+  font-size: 11px;
+  opacity: .6;
+}
+
+.next-puzzle-time:not([hidden]) + .collection {
+  padding-top: 0;
 }

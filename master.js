@@ -8,8 +8,9 @@
   const submittedByPartCount = new Map();
   const hintedCharacters = new Set();
   const hintMilestones = new Set();
+  const startingHintThreshold = 3;
+  const hintThresholds = [10, 20, 30, 40, 50, 60, 70, 80, 90];
   const revealedHints = [];
-  const storageKey = 'component-wordle-master-progress-v1';
   let score = 0;
   let maxScore = 0;
   let hintCount = 0;
@@ -26,6 +27,9 @@
   const collected = document.getElementById('collected-characters');
   const collectionArea = document.getElementById('collection-area');
   const emptyMessage = document.getElementById('empty-message');
+  const completionDialog = document.getElementById('completion-dialog');
+  const progressButton = document.getElementById('score-progress-button');
+  const progressPopover = document.getElementById('next-progress-popover');
 
   function showToast(message) {
     const toast = document.getElementById('toast');
@@ -45,40 +49,28 @@
     } catch (_) {}
   }
 
-  function buildShareText() {
-    const breakdown = [...allByPartCount.entries()]
+  function getStatsRows() {
+    return [...allByPartCount.entries()]
       .sort(([left], [right]) => left - right)
       .map(([partCount, allChars]) => {
         const sentCount = submittedByPartCount.get(partCount)?.size || 0;
-        return `${partCount} 個部件：${sentCount}/${allChars.size} 個字`;
+        return [`${partCount} 個部件`, `${sentCount}/${allChars.size} 個字`];
       });
-    return [
-      `組字達人｜得分 ${score}`,
-      `已收集 ${characters.size} 個字 / 共 ${allCharacters.size} 個字`,
-      ...breakdown,
-    ].join('\n');
   }
 
   function saveProgress() {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({
-        collectedWords: collectedWords.map(({ char, partCount }) => ({ char, partCount })),
-        parts,
-        hints: hintCount,
-        hintMilestones: [...hintMilestones],
-        hintedCharacters: [...hintedCharacters],
-        revealedHints,
-      }));
-    } catch (_) {}
+    gameProgress.save(gameProgress.masterKey, {
+      collectedWords: collectedWords.map(({ char, partCount }) => ({ char, partCount })),
+      parts,
+      hints: hintCount,
+      hintMilestones: [...hintMilestones],
+      hintedCharacters: [...hintedCharacters],
+      revealedHints,
+    });
   }
 
   function restoreProgress(validEntries, availableParts) {
-    let saved;
-    try {
-      saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    } catch (_) {
-      return;
-    }
+    const saved = gameProgress.read(gameProgress.masterKey);
     if (!saved || typeof saved !== 'object') {
       updateHintCount();
       return;
@@ -97,18 +89,18 @@
         score += partCount;
       });
     }
-    document.querySelector('.stats-wrap')?.classList.toggle('has-submitted', characters.size > 0);
     if (Array.isArray(saved.parts)) {
       parts.push(...saved.parts.filter(part => availableParts.has(part)).slice(0, maxParts));
     }
-    const milestoneThresholds = new Set(getMilestoneThresholds());
     if (Array.isArray(saved.hintMilestones)) {
-      saved.hintMilestones.forEach(threshold => {
-        if (milestoneThresholds.has(Number(threshold))) hintMilestones.add(Number(threshold));
+      const savedThresholds = new Set(saved.hintMilestones.map(Number));
+      [startingHintThreshold, ...hintThresholds].forEach(threshold => {
+        if (savedThresholds.has(threshold)) hintMilestones.add(threshold);
       });
+      const legacyThresholds = [startingHintThreshold, ...hintThresholds, 100];
       hintCount = Number.isInteger(saved.hints)
         ? Math.max(0, saved.hints)
-        : [...milestoneThresholds].reduce((sum, threshold, index) => sum + (hintMilestones.has(threshold) ? index + 2 : 0), 0);
+        : legacyThresholds.reduce((sum, threshold, index) => sum + (savedThresholds.has(threshold) ? index + 2 : 0), 0);
     }
     if (Array.isArray(saved.hintedCharacters)) {
       saved.hintedCharacters.forEach(char => {
@@ -124,16 +116,11 @@
         if (!readings.length) return;
         const minimumPartCount = Number(hint.minimumPartCount) === 2 ? 2 : 3;
         const storedPartCount = Number(hint.partCount);
-        const partCount = Number.isInteger(storedPartCount)
-          && (minimumPartCount === 2 ? storedPartCount === 2 : storedPartCount >= 3)
+        const partCount = allByPartCount.get(storedPartCount)?.has(hint.char)
           ? storedPartCount
           : getHintPartCount(hint.char, minimumPartCount);
-        revealedHints.push({
-          char: hint.char,
-          readings,
-          minimumPartCount,
-          partCount,
-        });
+        const cost = hint.cost ?? (hint.minimumPartCount ? minimumPartCount - 1 : partCount);
+        revealedHints.push({ char: hint.char, readings, partCount, cost });
         hintedCharacters.add(hint.char);
       });
     }
@@ -142,35 +129,138 @@
     if (collectedWords.length) emptyMessage.hidden = true;
     renderCollectedWords();
     renderComposition();
-    updateScoreDisplay();
-    renderStats();
-  }
-
-  function fallbackCopy(text) {
-    const field = document.createElement('textarea');
-    field.value = text;
-    field.setAttribute('readonly', '');
-    field.style.position = 'fixed';
-    field.style.opacity = '0';
-    document.body.appendChild(field);
-    field.select();
-    let copied = false;
-    try {
-      copied = document.execCommand('copy');
-    } catch (_) {}
-    field.remove();
-    return copied;
   }
 
   async function copyShareResult() {
-    const text = buildShareText();
+    const text = [
+      `組字達人｜得分 ${score}`,
+      `已收集 ${characters.size} 個字 / 共 ${allCharacters.size} 個字`,
+      `已提示 ${hintedCharacters.size} 個字`,
+      ...getStatsRows().map(([label, count]) => `${label}：${count}`),
+    ].join('\n');
     try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
-      else if (!fallbackCopy(text)) throw new Error('copy failed');
-      showToast('已複製分享結果');
+      await gameProgress.copyText(text);
+      showToast('已複製結果到剪貼簿');
     } catch (_) {
-      if (fallbackCopy(text)) showToast('已複製分享結果');
-      else showToast('複製失敗，請稍後再試');
+      showToast('複製失敗，請稍後再試');
+    }
+  }
+
+  function downloadPngUrl(url, filename) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  async function saveAchievementImage(canvas) {
+    const filename = '組字達人成就.png';
+    const url = canvas.toDataURL('image/png');
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.share && navigator.canShare) {
+      const bytes = Uint8Array.from(atob(url.split(',')[1]), character => character.charCodeAt(0));
+      const files = [new File([bytes], filename, { type: 'image/png' })];
+      if (navigator.canShare({ files })) {
+        try {
+          await navigator.share({ files });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+    }
+    downloadPngUrl(url, filename);
+  }
+
+  async function downloadAchievement() {
+    const status = document.getElementById('completion-share-status');
+    status.hidden = true;
+    const date = new Intl.DateTimeFormat('zh-TW').format(new Date());
+    try {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const bounds = completionDialog.getBoundingClientRect();
+      const panel = getComputedStyle(completionDialog);
+      const border = parseFloat(panel.borderTopWidth);
+      const dateHeight = 24;
+      const height = Math.max(bounds.height, completionDialog.scrollHeight + 2 * border) + dateHeight;
+      canvas.width = Math.ceil(bounds.width * 2);
+      canvas.height = Math.ceil(height * 2);
+      ctx.scale(2, 2);
+
+      ctx.beginPath();
+      ctx.roundRect(border / 2, border / 2, bounds.width - border, height - border, parseFloat(panel.borderRadius));
+      ctx.fillStyle = panel.backgroundColor;
+      ctx.fill();
+      ctx.strokeStyle = panel.borderTopColor;
+      ctx.lineWidth = border;
+      ctx.stroke();
+
+      ctx.fillStyle = panel.color;
+      ctx.font = `400 13px ${panel.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(date, bounds.width / 2, 22);
+      ctx.textAlign = 'left';
+
+      const offsetY = completionDialog.scrollTop - bounds.top + dateHeight;
+      const button = document.getElementById('completion-share-button');
+      const buttonRect = button.getBoundingClientRect();
+      const buttonStyle = getComputedStyle(button);
+      ctx.beginPath();
+      ctx.roundRect(buttonRect.left - bounds.left, buttonRect.top + offsetY,
+        buttonRect.width, buttonRect.height, parseFloat(buttonStyle.borderRadius));
+      ctx.fillStyle = buttonStyle.backgroundColor;
+      ctx.fill();
+
+      const bulb = completionDialog.querySelector('.completion-hint-count svg');
+      const bulbRect = bulb.getBoundingClientRect();
+      const bulbStyle = getComputedStyle(bulb);
+      ctx.save();
+      ctx.translate(bulbRect.left - bounds.left, bulbRect.top + offsetY);
+      ctx.scale(bulbRect.width / 24, bulbRect.height / 24);
+      ctx.strokeStyle = bulbStyle.stroke;
+      ctx.lineWidth = parseFloat(bulbStyle.strokeWidth);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke(new Path2D(bulb.querySelector('path').getAttribute('d')));
+      ctx.restore();
+
+      ctx.textBaseline = 'middle';
+      for (const element of completionDialog.querySelectorAll('h2 > *, #completion-summary, th, td, .completion-hint-count span:not(.hint-balance), #completion-share-button')) {
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        const lineWidth = parseFloat(style.borderBottomWidth);
+        if (lineWidth) {
+          ctx.fillStyle = style.borderBottomColor;
+          ctx.fillRect(box.left - bounds.left, box.bottom + offsetY - lineWidth, box.width, lineWidth);
+        }
+
+        // Use the rendered text positions so wrapping and alignment match the dialog.
+        const node = element.firstChild;
+        const range = document.createRange();
+        const lines = new Map();
+        let start = 0;
+        for (const character of node.textContent) {
+          range.setStart(node, start);
+          start += character.length;
+          range.setEnd(node, start);
+          const rect = range.getBoundingClientRect();
+          if (!lines.has(rect.top)) lines.set(rect.top, { rect, text: '' });
+          lines.get(rect.top).text += character;
+        }
+        ctx.fillStyle = style.color;
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        for (const { rect, text } of lines.values()) {
+          ctx.fillText(text, rect.left - bounds.left, rect.top + rect.height / 2 + offsetY);
+        }
+      }
+      await saveAchievementImage(canvas);
+    } catch (error) {
+      console.error(error);
+      status.textContent = '圖片產生失敗，請稍後再試';
+      status.hidden = false;
     }
   }
 
@@ -201,7 +291,34 @@
     return token;
   }
 
+  function isComplete() {
+    return allCharacters.size > 0 && characters.size === allCharacters.size;
+  }
+
+  function updateInputAvailability() {
+    const disabled = isComplete();
+    keyboard.querySelectorAll('button').forEach(button => {
+      button.disabled = disabled;
+    });
+    document.getElementById('submit-button').disabled = disabled;
+    if (disabled) {
+      const statsButton = document.getElementById('stats-button');
+      statsButton.setAttribute('aria-controls', 'completion-dialog');
+      statsButton.setAttribute('aria-haspopup', 'dialog');
+    }
+  }
+
+  function openCompletionDialog() {
+    if (completionDialog.open) return;
+    document.getElementById('completion-summary').textContent = `你收集了全部 ${characters.size} 字，共 ${score} 分`;
+    const spent = revealedHints.reduce((sum, hint) => sum + (hint.cost ?? hint.partCount), 0);
+    document.getElementById('completion-hint-points').textContent = `×${spent}`;
+    document.getElementById('completion-hint-count').textContent = `共 ${hintedCharacters.size} 個字`;
+    completionDialog.showModal();
+  }
+
   function addPart(part) {
+    if (isComplete()) return;
     tryLockPortrait();
     if (parts.length >= maxParts) {
       showToast(`最多輸入 ${maxParts} 個部件`);
@@ -213,13 +330,14 @@
   }
 
   function removePart() {
-    if (!parts.length) return;
+    if (isComplete() || !parts.length) return;
     parts.pop();
     renderComposition();
     saveProgress();
   }
 
   function submitComposition() {
+    if (!maxParts || isComplete()) return;
     tryLockPortrait();
     if (parts.length < 2) {
       showToast('至少使用兩個部件才能組字');
@@ -247,9 +365,9 @@
       submittedByPartCount.get(parts.length).add(word.char);
       collectedWords.push(word);
     });
-    document.querySelector('.stats-wrap')?.classList.add('has-submitted');
     score += pointsEarned * submittedWords.length;
     renderCollectedWords(new Set(submittedWords));
+    collectionArea.scrollTop = 0;
     emptyMessage.hidden = true;
 
     updateScoreDisplay();
@@ -258,6 +376,10 @@
     parts.length = 0;
     renderComposition();
     saveProgress();
+    if (isComplete()) {
+      updateInputAvailability();
+      setTimeout(openCompletionDialog, 1000);
+    }
   }
 
   function renderCollectedWords(scorePopupWords = new Set()) {
@@ -316,10 +438,13 @@
     document.getElementById('score-value').textContent = String(score);
     const track = document.querySelector('.score-track');
     track.setAttribute('aria-valuenow', String(Math.floor(percentage)));
+    progressButton.setAttribute(
+      'aria-label', `得分 ${score}，進度 ${Math.floor(percentage)}%，查看下一個進度`
+    );
     const milestones = [...document.querySelectorAll('.score-milestone')];
     let currentMilestone = null;
     milestones.forEach(milestone => {
-      const reached = percentage >= Number(milestone.dataset.threshold);
+      const reached = maxScore > 0 && score * 100 >= maxScore * Number(milestone.dataset.threshold);
       milestone.classList.toggle('is-reached', reached);
       milestone.classList.remove('is-current');
       if (reached) currentMilestone = milestone;
@@ -330,48 +455,112 @@
     document.getElementById('score-fill').style.width = `${percentage}%`;
   }
 
-  function getMilestoneThresholds() {
-    return [...document.querySelectorAll('.score-milestone')]
-      .map(milestone => Number(milestone.dataset.threshold))
-      .filter(Number.isFinite)
-      .sort((left, right) => left - right);
+  function setProgressPopover(open) {
+    progressPopover.hidden = !open;
+    progressButton.setAttribute('aria-expanded', String(open));
+  }
+
+  function showNextMilestone() {
+    progressPopover.classList.remove('has-pointer');
+    progressPopover.style.removeProperty('--popover-left');
+    progressPopover.style.removeProperty('--popover-top');
+    if (!maxScore) {
+      progressPopover.textContent = '目前沒有可計算進度的題目';
+      return;
+    }
+    const next = [...document.querySelectorAll('.score-milestone')].find(
+      milestone => score * 100 < maxScore * Number(milestone.dataset.threshold)
+    );
+    if (!next) {
+      progressPopover.textContent = '已達成所有進度';
+      return;
+    }
+    const threshold = Number(next.dataset.threshold);
+    const remaining = Math.ceil(maxScore * threshold / 100) - score;
+    const label = next.querySelector('.milestone-label').textContent.trim();
+    const target = label ? `「${label}」（${threshold}%）` : `${threshold}%`;
+    progressPopover.textContent = `距離 ${target} 還差 ${remaining} 分`;
+
+    const bar = progressButton.getBoundingClientRect();
+    const marker = next.getBoundingClientRect();
+    const markerCenter = marker.left + marker.width / 2 - bar.left;
+    const width = progressPopover.offsetWidth;
+    const left = Math.max(0, Math.min(markerCenter - width / 2, bar.width - width));
+    progressPopover.style.setProperty('--popover-left', `${left}px`);
+    progressPopover.style.setProperty('--popover-top', `${marker.bottom - bar.top + 8}px`);
+    progressPopover.style.setProperty('--pointer-left', `${markerCenter - left}px`);
+    progressPopover.classList.add('has-pointer');
   }
 
   function updateHintCount() {
     document.getElementById('hint-count').textContent = String(hintCount);
-    document.getElementById('hint-button').setAttribute('aria-label', `注音提示，${hintCount} 個提示`);
+    document.getElementById('hint-button').setAttribute('aria-label', `注音提示，剩餘 ${hintCount} 點`);
     document.getElementById('hint-modal-count').textContent = String(hintCount);
   }
 
   function awardReachedMilestoneHints(notify = false) {
-    if (!maxScore) return 0;
-    const percentage = Math.min(100, (score / maxScore) * 100);
-    let newlyReached = 0;
-    getMilestoneThresholds().forEach((threshold, index) => {
-      if (percentage < threshold || hintMilestones.has(threshold)) return;
+    if (!maxScore) return;
+    const budget = Math.floor(maxScore * 3 / 10);
+    const milestones = hintThresholds.length;
+    const cumulative = step => Math.floor(budget * step * (step + 1) / (milestones * (milestones + 1)));
+    let earned = 0;
+    const reached = [];
+    if (score * 100 >= maxScore * startingHintThreshold && !hintMilestones.has(startingHintThreshold)) {
+      hintMilestones.add(startingHintThreshold);
+      reached.push(startingHintThreshold);
+      earned += 2;
+    }
+    hintThresholds.forEach((threshold, index) => {
+      if (score * 100 < maxScore * threshold || hintMilestones.has(threshold)) return;
       hintMilestones.add(threshold);
-      newlyReached += index + 2;
+      reached.push(threshold);
+      earned += Math.max(2, cumulative(index + 1) - cumulative(index));
     });
-    if (!newlyReached) return 0;
+    if (!earned) return;
 
-    const earned = newlyReached;
     hintCount += earned;
     updateHintCount();
-    if (notify) showToast(`達成進度，獲得 ${earned} 個注音提示`);
-    return earned;
+    if (notify) {
+      const names = reached.map(threshold => {
+        const milestone = document.querySelector(`.score-milestone[data-threshold="${threshold}"] .milestone-label`);
+        return milestone?.textContent.trim() || `${threshold}%`;
+      });
+      showToast(`${names.join('、')}！獲得 ${earned} 個提示點數`);
+    }
+  }
+
+  function setupHintOptions() {
+    const options = document.getElementById('hint-options');
+    const bulbIcon = document.querySelector('.hint-balance svg');
+    const partCounts = [...allByPartCount.keys()].sort((left, right) => left - right);
+    partCounts.forEach(partCount => {
+      const row = document.createElement('div');
+      row.className = 'hint-option';
+      const label = document.createElement('span');
+      label.textContent = `提示 ${partCount} 個部件的字`;
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hint-option-button';
+      button.dataset.partCount = String(partCount);
+      button.setAttribute('aria-label', `${label.textContent}，消耗 ${partCount} 點`);
+      button.append(bulbIcon.cloneNode(true), `×${partCount}`);
+      button.disabled = true;
+      button.addEventListener('click', () => giveZhuyinHint(partCount));
+      row.append(label, button);
+      options.appendChild(row);
+    });
   }
 
   function renderHintModal() {
     const list = document.getElementById('hint-results');
-    const twoPartButton = document.getElementById('hint-2part-button');
-    const threePlusButton = document.getElementById('hint-3plus-button');
     list.replaceChildren();
     revealedHints.forEach((hint, index) => {
       const row = document.createElement('li');
       row.className = 'hint-result';
       const label = document.createElement('span');
       label.className = 'hint-result-label';
-      const partCountLabel = `${hint.partCount || hint.minimumPartCount} 個部件`;
+      const partCountLabel = `${hint.partCount} 個部件`;
       label.textContent = `提示 ${index + 1}（${partCountLabel}）`;
       const readings = document.createElement('strong');
       readings.className = 'hint-result-readings';
@@ -381,8 +570,10 @@
     });
     list.scrollTop = list.scrollHeight;
 
-    twoPartButton.disabled = hintCount < 1 || getUnhintedHintTargets(2).length === 0;
-    threePlusButton.disabled = hintCount < 2 || getUnhintedHintTargets(3).length === 0;
+    document.querySelectorAll('#hint-options button').forEach(button => {
+      const partCount = Number(button.dataset.partCount);
+      button.disabled = hintCount < partCount || getUnhintedHintTargets(partCount).length === 0;
+    });
   }
 
   function openHintModal() {
@@ -415,42 +606,23 @@
     document.getElementById('hint-button').focus({ preventScroll: true });
   }
 
-  function getUncollectedHintTargets(minimumPartCount) {
-    const eligibleCharacters = new Set();
-    allByPartCount.forEach((chars, partCount) => {
-      if ((minimumPartCount === 2 && partCount === 2) || (minimumPartCount >= 3 && partCount >= 3)) {
-        chars.forEach(char => eligibleCharacters.add(char));
-      }
-    });
-    return [...eligibleCharacters].filter(char =>
-      !characters.has(char) && (zhuyinByChar.get(char)?.length || 0) > 0
+  function getUnhintedHintTargets(partCount) {
+    return [...(allByPartCount.get(partCount) || [])].filter(char =>
+      !characters.has(char) && !hintedCharacters.has(char) && zhuyinByChar.get(char)?.length
     );
   }
 
-  function getUnhintedHintTargets(minimumPartCount) {
-    return getUncollectedHintTargets(minimumPartCount)
-      .filter(char => !hintedCharacters.has(char));
-  }
-
   function getHintPartCount(char, minimumPartCount) {
-    return [...allByPartCount.entries()]
-      .filter(([partCount, chars]) => chars.has(char)
-        && (minimumPartCount === 2 ? partCount === 2 : partCount >= 3))
-      .map(([partCount]) => partCount)
-      .sort((left, right) => left - right)[0] || minimumPartCount;
+    for (let partCount = minimumPartCount; partCount <= maxParts; partCount++) {
+      if (allByPartCount.get(partCount)?.has(char)) return partCount;
+    }
+    return minimumPartCount;
   }
 
-  function giveZhuyinHint(minimumPartCount) {
-    const cost = minimumPartCount === 2 ? 1 : 2;
-    if (hintCount < cost) {
-      renderHintModal();
-      return;
-    }
-    const candidates = getUnhintedHintTargets(minimumPartCount);
-    if (!candidates.length) {
-      renderHintModal();
-      return;
-    }
+  function giveZhuyinHint(partCount) {
+    if (hintCount < partCount) return;
+    const candidates = getUnhintedHintTargets(partCount);
+    if (!candidates.length) return;
 
     const char = candidates[Math.floor(Math.random() * candidates.length)];
     const readings = [...zhuyinByChar.get(char)];
@@ -458,10 +630,9 @@
     revealedHints.push({
       char,
       readings,
-      minimumPartCount,
-      partCount: getHintPartCount(char, minimumPartCount),
+      partCount,
     });
-    hintCount -= cost;
+    hintCount -= partCount;
     updateHintCount();
     saveProgress();
     renderHintModal();
@@ -469,21 +640,27 @@
   }
 
   function renderStats() {
-    const body = document.getElementById('stats-rows');
-    body.replaceChildren();
-    const lengths = [...allByPartCount.keys()].sort((a, b) => a - b);
-    lengths.forEach(length => {
-      const row = document.createElement('tr');
-      const category = document.createElement('th');
-      category.scope = 'row';
-      category.textContent = `${length} 個部件`;
-      const count = document.createElement('td');
-      count.textContent = `${submittedByPartCount.get(length)?.size || 0}/${allByPartCount.get(length).size} 個字`;
-      row.append(category, count);
-      body.appendChild(row);
-    });
-    const ratio = `${characters.size}/${allCharacters.size}`;
-    document.getElementById('stats-grand-total').textContent = `${ratio} 個字`;
+    const rows = getStatsRows();
+    const total = `${characters.size}/${allCharacters.size} 個字`;
+    for (const [bodyId, totalId] of [
+      ['stats-rows', 'stats-grand-total'],
+      ['completion-stats-rows', 'completion-stats-total'],
+    ]) {
+      const body = document.getElementById(bodyId);
+      body.replaceChildren();
+      for (const [label, value] of rows) {
+        const row = document.createElement('tr');
+        const category = document.createElement('th');
+        category.scope = 'row';
+        category.textContent = label;
+        const count = document.createElement('td');
+        count.textContent = value;
+        row.append(category, count);
+        body.appendChild(row);
+      }
+      document.getElementById(totalId).textContent = total;
+    }
+    if (!progressPopover.hidden) showNextMilestone();
   }
 
   function renderKeyboard(rows) {
@@ -491,14 +668,15 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'kb-btn';
-      button.setAttribute('aria-label', item.variant ? `${item.comp}，變形 ${item.variant}` : item.comp);
+      const variants = gameProgress.formatVariants(item.variant);
+      button.setAttribute('aria-label', variants ? `${item.comp}，變形 ${variants}` : item.comp);
       const main = document.createElement('span');
       main.textContent = item.comp;
       button.appendChild(main);
-      if (item.variant) {
+      if (variants) {
         const variant = document.createElement('span');
         variant.className = 'kb-variant';
-        variant.textContent = `(${item.variant})`;
+        variant.textContent = `(${variants})`;
         button.appendChild(variant);
       }
       button.addEventListener('click', () => addPart(item.comp));
@@ -535,10 +713,13 @@
       menu.hidden = !menu.hidden;
       button.setAttribute('aria-expanded', String(!menu.hidden));
     });
+    progressButton.addEventListener('click', () => {
+      const opening = progressPopover.hidden;
+      setProgressPopover(opening);
+      if (opening) showNextMilestone();
+    });
     document.getElementById('hint-button').addEventListener('click', openHintModal);
     document.getElementById('hint-close-button').addEventListener('click', closeHintModal);
-    document.getElementById('hint-2part-button').addEventListener('click', () => giveZhuyinHint(2));
-    document.getElementById('hint-3plus-button').addEventListener('click', () => giveZhuyinHint(3));
     const rulesButton = document.getElementById('rules-button');
     const rulesPopover = document.getElementById('rules-popover');
     rulesButton.addEventListener('click', () => {
@@ -551,7 +732,7 @@
       rulesButton.focus({ preventScroll: true });
     });
     document.getElementById('theme-button').addEventListener('click', () => {
-      document.documentElement.classList.toggle('dark');
+      gameTheme.toggle();
       close();
     });
     const statsButton = document.getElementById('stats-button');
@@ -561,13 +742,26 @@
       statsButton.setAttribute('aria-expanded', 'false');
     };
     statsButton.addEventListener('click', () => {
+      if (isComplete()) {
+        closeStats();
+        openCompletionDialog();
+        return;
+      }
       statsPopover.hidden = !statsPopover.hidden;
       statsButton.setAttribute('aria-expanded', String(!statsPopover.hidden));
     });
     document.getElementById('share-results-button').addEventListener('click', copyShareResult);
+    document.getElementById('completion-share-button').addEventListener('click', downloadAchievement);
+    completionDialog.addEventListener('click', event => {
+      if (event.target !== completionDialog) return;
+      const bounds = completionDialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) completionDialog.close();
+    });
     document.addEventListener('click', event => {
       if (!event.target.closest('.menu-wrap')) close();
       if (!event.target.closest('.stats-wrap')) closeStats();
+      if (!event.target.closest('.scorebar')) setProgressPopover(false);
       if (!event.target.closest('.rules-button') && !event.target.closest('.rules-dialog')) {
         rulesPopover.hidden = true;
         rulesButton.setAttribute('aria-expanded', 'false');
@@ -580,7 +774,8 @@
         && !event.target.closest('.hint-dialog')) closeHintModal();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !completionDialog.open) {
+        setProgressPopover(false);
         close();
         closeStats();
         rulesPopover.hidden = true;
@@ -593,6 +788,7 @@
 
   document.getElementById('submit-button').addEventListener('click', submitComposition);
   document.addEventListener('keydown', event => {
+    if (isComplete() || completionDialog.open || event.target.closest('.menu-wrap, .stats-wrap, #score-progress-button')) return;
     if (!document.getElementById('hint-modal').hidden) return;
     if (event.key === 'Backspace') {
       event.preventDefault();
@@ -611,16 +807,17 @@
   }
   window.addEventListener('resize', () => {
     if (!document.getElementById('hint-modal').hidden) positionHintModal();
+    if (!progressPopover.hidden) showNextMilestone();
   });
   requestAnimationFrame(updateCardsPerRow);
   tryLockPortrait();
 
-  fetch('./game-data.json')
-    .then(response => {
-      if (!response.ok) throw new Error(`載入失敗：${response.status}`);
-      return response.json();
-    })
+  gameProgress.loadGameData(document.getElementById('next-puzzle-time'))
     .then(data => {
+      if (!data) {
+        emptyMessage.textContent = '今天沒有安排題目';
+        return;
+      }
       comboAlternatives = new Map();
       zhuyinByChar = new Map();
       const validEntries = new Set();
@@ -644,10 +841,15 @@
       const availableParts = new Set(data.keyboardRows.flat().map(item => item.comp));
       updateCardsPerRow();
       renderKeyboard(data.keyboardRows);
+      setupHintOptions();
       restoreProgress(validEntries, availableParts);
+      updateInputAvailability();
+      updateScoreDisplay();
+      renderStats();
+      if (!document.getElementById('hint-modal').hidden) renderHintModal();
     })
     .catch(error => {
       console.error(error);
-      showToast('無法載入 game-data.json，請確認使用網頁伺服器開啟');
+      emptyMessage.textContent = '無法載入今日題目，請重新整理再試一次';
     });
 })();

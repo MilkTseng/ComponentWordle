@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" class="dark">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>部件 wordle</title>
+  <script src="theme.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -60,6 +61,7 @@
             <svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8v8H4zM4 12h8v8H4zM12 12h8v8h-8z"/><rect x="14" y="3" width="6" height="6" rx=".7" transform="rotate(28 17 6)"/></svg>
             <span>組字達人</span>
           </a>
+          <a href="previous.html" role="menuitem" class="app-menu-item app-menu-link"><svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>上次題目</span></a>
           <button id="btn-theme" type="button" role="menuitem" aria-label="切換深淺色" class="app-menu-item">
           <!-- 深色模式顯示太陽 -->
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -74,11 +76,13 @@
         </div>
       </div>
     </header>
+    <time id="next-puzzle-time" class="next-puzzle-time" hidden></time>
 
     <!-- 浮動訊息提示框 (Toast) -->
 
     <!-- 2. 中央可捲動 6×5 直角大方格網格區（自動對齊當前輸入列，收緊間距） -->
     <main id="grid-scroll-container" class="flex-1 min-h-0 w-full overflow-y-auto relative z-10 px-3 py-2.5 sm:py-4">
+      <p id="puzzle-status" class="text-center" role="status" hidden></p>
       <div id="board" class="min-h-full flex flex-col items-center justify-center gap-1">
         <!-- Row 0 -->
         <div id="row-0" class="board-row flex items-center justify-center gap-1">
@@ -267,6 +271,7 @@
     </div>
   </div>
 
+  <script src="./game-progress.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

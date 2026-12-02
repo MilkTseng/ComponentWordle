@@ -17,7 +17,6 @@
   const guessHistoryStatuses = [];
   const guessHistory = [];
   const keyStates = {};
-  const progressStorageKey = 'component-wordle-progress-v1';
 
   function modalBlockingGame() {
     for (const id of ['modal-help', 'modal-result']) {
@@ -50,22 +49,15 @@
 
   function saveGameProgress() {
     if (!targetPuzzle) return;
-    try {
-      localStorage.setItem(progressStorageKey, JSON.stringify({
-        puzzle: targetPuzzle.slots.join('+'),
-        guesses: guessHistory,
-        currentSlots,
-      }));
-    } catch (_) {}
+    gameProgress.save(gameProgress.wordleKey, {
+      puzzle: targetPuzzle.slots.join('+'),
+      guesses: guessHistory,
+      currentSlots,
+    });
   }
 
   function restoreGameProgress(keyboardRows) {
-    let saved;
-    try {
-      saved = JSON.parse(localStorage.getItem(progressStorageKey) || 'null');
-    } catch (_) {
-      return;
-    }
+    const saved = gameProgress.read(gameProgress.wordleKey);
     if (!saved || saved.puzzle !== targetPuzzle.slots.join('+')) return;
 
     const availableComponents = new Set(keyboardRows.flat().map(item => item.comp));
@@ -77,7 +69,7 @@
       if (!guess.every(comp => availableComponents.has(comp))) break;
       if (greedyAssemble(guess).some(segment => !segment.valid)) break;
 
-      const statuses = evaluateGuess(guess, targetPuzzle.slots);
+      const statuses = gameProgress.evaluateGuess(guess, targetPuzzle.slots);
       const rowIndex = guessHistory.length;
       guessHistory.push(guess);
       guessHistoryStatuses.push(statuses);
@@ -150,10 +142,11 @@
         main.className = 'kb-main';
         main.textContent = item.comp;
         btn.appendChild(main);
-        if (item.variant) {
+        const variants = gameProgress.formatVariants(item.variant);
+        if (variants) {
           const variant = document.createElement('span');
           variant.className = 'kb-variant';
-          variant.textContent = `(${item.variant})`;
+          variant.textContent = `(${variants})`;
           btn.appendChild(variant);
         }
         btn.addEventListener('click', () => handleInputComponent(item.comp));
@@ -238,7 +231,7 @@
 
   function handleInputComponent(comp) {
     tryLockPortrait();
-    if (isGameOver || isSubmitting || modalBlockingGame()) return;
+    if (!targetPuzzle || isGameOver || isSubmitting || modalBlockingGame()) return;
     if (currentSlots.length >= NUM_SLOTS) {
       showToast('已填滿 5 個部件，請按「送出」或倒退鍵');
       return;
@@ -256,30 +249,11 @@
   }
 
   function handleBackspace() {
-    if (isGameOver || isSubmitting || modalBlockingGame() || !currentSlots.length) return;
+    if (!targetPuzzle || isGameOver || isSubmitting || modalBlockingGame() || !currentSlots.length) return;
     showValidationErrors = false;
     currentSlots.pop();
     renderCurrentRowAndPreview();
     saveGameProgress();
-  }
-
-  function evaluateGuess(guess, target) {
-    const result = Array(NUM_SLOTS).fill('absent');
-    const count = {};
-    target.forEach(part => count[part] = (count[part] || 0) + 1);
-    for (let i = 0; i < NUM_SLOTS; i++) {
-      if (guess[i] === target[i]) {
-        result[i] = 'correct';
-        count[guess[i]]--;
-      }
-    }
-    for (let i = 0; i < NUM_SLOTS; i++) {
-      if (result[i] !== 'correct' && count[guess[i]] > 0) {
-        result[i] = 'present';
-        count[guess[i]]--;
-      }
-    }
-    return result;
   }
 
   function triggerShake() {
@@ -316,21 +290,6 @@
     return `部件 wordle ${score}\n\n${rows}`;
   }
 
-  function fallbackCopy(text, callback) {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.className = 'copy-buffer';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      if (document.execCommand('copy')) callback();
-      else showToast('複製失敗，請手動選取複製');
-    } catch (_) {
-      showToast('複製失敗，請手動選取複製');
-    }
-    document.body.removeChild(textarea);
-  }
-
   function handleShare() {
     const text = buildShareText();
     const label = document.getElementById('btn-share-label');
@@ -341,13 +300,12 @@
       }
       showToast('已複製結果到剪貼簿');
     };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
-    else fallbackCopy(text, done);
+    gameProgress.copyText(text).then(done).catch(() => showToast('複製失敗，請稍後再試'));
   }
 
   function handleSubmit() {
     tryLockPortrait();
-    if (isGameOver || isSubmitting || modalBlockingGame()) return;
+    if (!targetPuzzle || isGameOver || isSubmitting || modalBlockingGame()) return;
     if (currentSlots.length < NUM_SLOTS) {
       triggerShake();
       showToast('請先填滿 5 個部件！');
@@ -372,7 +330,7 @@
     submittedSequences.add(key);
     showValidationErrors = false;
     const guess = [...currentSlots];
-    const statuses = evaluateGuess(guess, targetPuzzle.slots);
+    const statuses = gameProgress.evaluateGuess(guess, targetPuzzle.slots);
     guessHistory.push(guess);
     guessHistoryStatuses.push([...statuses]);
 
@@ -475,7 +433,7 @@
       menuButton.setAttribute('aria-expanded', String(!isOpen));
     });
     document.getElementById('btn-theme')?.addEventListener('click', () => {
-      document.documentElement.classList.toggle('dark');
+      gameTheme.toggle();
       closeAppMenu();
       menuButton?.focus();
     });
@@ -509,6 +467,7 @@
       if (!isGameOver) ensureActiveRowVisible(true);
     });
     document.addEventListener('keydown', event => {
+      if (event.target.closest('.app-menu-wrap')) return;
       if (event.key === 'Backspace') {
         event.preventDefault();
         handleBackspace();
@@ -519,11 +478,25 @@
     });
   }
 
+  function showPuzzleStatus(message) {
+    const status = document.getElementById('puzzle-status');
+    status.textContent = message;
+    status.hidden = false;
+    document.getElementById('board').hidden = true;
+    document.getElementById('keyboard-section').hidden = true;
+  }
+
   async function startGame() {
     try {
-      const response = await fetch('./game-data.json');
-      if (!response.ok) throw new Error(`無法載入 game-data.json: ${response.status}`);
-      const data = await response.json();
+      const data = await gameProgress.loadGameData(document.getElementById('next-puzzle-time'));
+      if (!data) {
+        showPuzzleStatus('今天沒有安排題目');
+        return;
+      }
+      if (!gameProgress.hasWordleAnswer(data)) {
+        showPuzzleStatus('今天尚未設定部件 wordle 謎底，請從選單前往組字達人');
+        return;
+      }
       targetPuzzle = data.targetPuzzle;
       standaloneComponents = new Set(data.standaloneComponents);
       charCombos = data.charCombos;
@@ -534,11 +507,12 @@
       });
       renderKeyboard(data.keyboardRows);
       restoreGameProgress(data.keyboardRows);
-      initGame();
-      if (isGameOver) showResultModal(didWinGame);
     } catch (error) {
       console.error(error);
-      showToast('無法載入 game-data.json，請確認使用網頁伺服器開啟');
+      showPuzzleStatus('無法載入今日題目，請重新整理再試一次');
+    } finally {
+      initGame();
+      if (isGameOver) showResultModal(didWinGame);
     }
   }
 

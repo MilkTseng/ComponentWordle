@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>上次題目</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="master.css">
+  <link rel="stylesheet" href="previous.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="master-app previous-app">
+    <header class="master-header">
+      <h1>上次題目</h1>
+      <div class="menu-wrap">
+        <button id="menu-button" class="menu-button" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="game-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <nav id="game-menu" class="game-menu" hidden>
+          <a href="index.html">
+            <svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+            <span>部件 wordle</span>
+          </a>
+          <a href="master.html"><svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8v8H4zM4 12h8v8H4zM12 12h8v8h-8z"/><rect x="14" y="3" width="6" height="6" rx=".7" transform="rotate(28 17 6)"/></svg><span>組字達人</span></a>
+          <button id="theme-button" type="button">
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <span>切換深淺色</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main class="previous-content">
+      <p id="previous-status" role="status">正在載入上次題目…</p>
+      <section id="keyboard-review" aria-label="上次題目的部件鍵盤" hidden>
+        <div id="previous-keyboard" class="keyboard"></div>
+      </section>
+      <section id="wordle-review" hidden aria-labelledby="wordle-title">
+        <h2 id="wordle-title">部件 wordle</h2>
+        <div id="wordle-guesses" class="previous-board" aria-label="作答紀錄"></div>
+        <p id="wordle-empty" hidden>沒有猜測紀錄</p>
+        <div id="wordle-draft" class="previous-board" aria-label="未送出的輸入" hidden></div>
+        <p id="wordle-answer"></p>
+        <div id="wordle-solution" class="previous-board" aria-label="答案部件"></div>
+      </section>
+      <section id="master-review" class="stats-panel" hidden aria-labelledby="master-title">
+        <h2 id="master-title">組字達人</h2>
+        <p id="master-score"></p>
+        <h3 id="previous-stats-title">組字數量統計</h3>
+        <table class="previous-stats" aria-labelledby="previous-stats-title">
+          <tbody id="previous-stats-rows"></tbody>
+          <tfoot><tr><th scope="row">總計</th><td id="previous-stats-total"></td></tr></tfoot>
+        </table>
+        <p id="master-draft" hidden></p>
+        <h3 id="uncollected-title">未組出的字：</h3>
+        <p>（點擊文字顯示部件組成）</p>
+        <ul id="uncollected-answers" class="previous-answers" aria-labelledby="uncollected-title"></ul>
+        <h3 id="collected-title">已組出的字：</h3>
+        <ul id="collected-answers" class="previous-answers" aria-labelledby="collected-title"></ul>
+      </section>
+    </main>
+  </div>
+  <div id="combination-popover" class="previous-combinations" role="status" hidden></div>
+  <script src="game-progress.js"></script>
+  <script src="previous.js"></script>
+</body>
+</html>
