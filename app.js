@@ -287,7 +287,8 @@
     const score = didWinGame ? `${guessHistoryStatuses.length}/${MAX_ATTEMPTS}` : `X/${MAX_ATTEMPTS}`;
     const map = { correct: '🟩', present: '🟨', absent: '⬛' };
     const rows = guessHistoryStatuses.map(row => row.map(state => map[state] || '⬛').join('')).join('\n');
-    return `部件 wordle ${score}\n\n${rows}`;
+    const url = new URL('./', window.location.href).href;
+    return `部件 wordle${gameProgress.sharePuzzleNumber()}\n${score}\n\n${rows}\n\n${url}`;
   }
 
   function handleShare() {

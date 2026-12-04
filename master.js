@@ -132,14 +132,24 @@
   }
 
   async function copyShareResult() {
-    const text = [
-      `組字達人｜得分 ${score}`,
+    const milestone = document.querySelector('.score-milestone.is-current');
+    const lines = [
+      `組字達人${gameProgress.sharePuzzleNumber()}｜得分 ${score}`,
+    ];
+    if (milestone) {
+      const { threshold } = milestone.dataset;
+      const label = milestone.querySelector('.milestone-label').textContent.trim();
+      lines.push(label ? `已達到「${label}」（${threshold}%）` : `已達到 ${threshold}%`);
+    }
+    lines.push(
       `已收集 ${characters.size} 個字 / 共 ${allCharacters.size} 個字`,
       `已提示 ${hintedCharacters.size} 個字`,
       ...getStatsRows().map(([label, count]) => `${label}：${count}`),
-    ].join('\n');
+      '',
+      new URL('./master.html', window.location.href).href,
+    );
     try {
-      await gameProgress.copyText(text);
+      await gameProgress.copyText(lines.join('\n'));
       showToast('已複製結果到剪貼簿');
     } catch (_) {
       showToast('複製失敗，請稍後再試');
@@ -478,8 +488,8 @@
     const threshold = Number(next.dataset.threshold);
     const remaining = Math.ceil(maxScore * threshold / 100) - score;
     const label = next.querySelector('.milestone-label').textContent.trim();
-    const target = label ? `「${label}」（${threshold}%）` : `${threshold}%`;
-    progressPopover.textContent = `距離 ${target} 還差 ${remaining} 分`;
+    const target = label ? `「${label}（${threshold}%）」` : `${threshold}%`;
+    progressPopover.textContent = `距離${target}還剩 ${remaining} 分`;
 
     const bar = progressButton.getBoundingClientRect();
     const marker = next.getBoundingClientRect();
