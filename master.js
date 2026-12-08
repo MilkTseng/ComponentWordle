@@ -715,6 +715,12 @@
   function setupMenu() {
     const button = document.getElementById('menu-button');
     const menu = document.getElementById('game-menu');
+    if (new URLSearchParams(window.location.search).has('date')) {
+      const masterLink = document.createElement('a');
+      masterLink.href = 'master.html';
+      masterLink.innerHTML = '<svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8v8H4zM4 12h8v8H4zM12 12h8v8h-8z"/><rect x="14" y="3" width="6" height="6" rx=".7" transform="rotate(28 17 6)"/></svg><span>組字達人</span>';
+      menu.insertBefore(masterLink, menu.firstElementChild);
+    }
     const close = () => {
       menu.hidden = true;
       button.setAttribute('aria-expanded', 'false');
@@ -822,11 +828,21 @@
   requestAnimationFrame(updateCardsPerRow);
   tryLockPortrait();
 
-  gameProgress.loadGameData(document.getElementById('next-puzzle-time'))
+  const requestedDate = new URLSearchParams(window.location.search).get('date');
+  const puzzlePromise = requestedDate
+    ? gameProgress.loadPuzzle(requestedDate).then(puzzle => puzzle?.data)
+    : gameProgress.loadGameData(document.getElementById('next-puzzle-time'));
+
+  puzzlePromise
     .then(data => {
       if (!data) {
         emptyMessage.textContent = '今天沒有安排題目';
         return;
+      }
+      if (requestedDate) {
+        const puzzleLabel = document.getElementById('next-puzzle-time');
+        puzzleLabel.textContent = gameProgress.formatActivePuzzleLabel();
+        puzzleLabel.hidden = false;
       }
       comboAlternatives = new Map();
       zhuyinByChar = new Map();

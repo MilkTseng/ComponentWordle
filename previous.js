@@ -215,19 +215,69 @@
     document.getElementById('master-review').hidden = false;
   }
 
-  gameProgress.loadPreviousPuzzle()
-    .then(puzzle => {
-      if (!puzzle) {
-        status.textContent = '目前沒有上次題目';
+  function clearReview() {
+    document.getElementById('previous-keyboard').replaceChildren();
+    document.getElementById('wordle-guesses').replaceChildren();
+    document.getElementById('wordle-draft').replaceChildren();
+    document.getElementById('wordle-solution').replaceChildren();
+    document.getElementById('previous-stats-rows').replaceChildren();
+    document.getElementById('uncollected-answers').replaceChildren();
+    document.getElementById('collected-answers').replaceChildren();
+    for (const id of ['keyboard-review', 'wordle-review', 'master-review', 'past-puzzle-review']) {
+      document.getElementById(id).hidden = true;
+    }
+  }
+
+  async function showPuzzle(puzzle) {
+    clearReview();
+    status.hidden = false;
+    document.getElementById('past-puzzle-list-section').hidden = true;
+    document.getElementById('past-puzzle-review').hidden = false;
+    renderKeyboard(puzzle.data.keyboardRows);
+    renderWordle(puzzle);
+    renderMaster(puzzle);
+    status.textContent = `${puzzle.date.replaceAll('-', '/')}${Number.isInteger(puzzle.puzzleNumber) ? ` · #${puzzle.puzzleNumber}` : ''}`;
+    document.querySelector('.previous-content').scrollTo({ top: 0 });
+  }
+
+  gameProgress.getPastPuzzles()
+    .then(async entries => {
+      const list = document.getElementById('past-puzzle-list');
+      if (!entries.length) {
+        status.textContent = '目前沒有已排程的題目';
         return;
       }
-      renderKeyboard(puzzle.data.keyboardRows);
-      renderWordle(puzzle);
-      renderMaster(puzzle);
-      status.textContent = puzzle.date;
+      status.hidden = true;
+      for (const entry of entries) {
+        const row = document.createElement('article');
+        row.className = 'past-puzzle-row';
+        const dateLabel = document.createElement('strong');
+        dateLabel.textContent = `${entry.date.replaceAll('-', '/')}${Number.isInteger(entry.puzzleNumber) ? ` · #${entry.puzzleNumber}` : ''}`;
+        row.append(dateLabel);
+
+        const actions = document.createElement('div');
+        actions.className = 'past-puzzle-actions';
+        const reviewButton = document.createElement('button');
+        reviewButton.type = 'button';
+        reviewButton.textContent = '看答案';
+        reviewButton.addEventListener('click', async () => {
+          const puzzle = await gameProgress.loadPuzzle(entry.date);
+          if (puzzle) showPuzzle(puzzle);
+        });
+        actions.append(reviewButton);
+
+        for (const [label, page] of [['部件 wordle', 'index.html'], ['組字達人', 'master.html']]) {
+          const link = document.createElement('a');
+          link.textContent = label;
+          link.href = `${page}?date=${encodeURIComponent(entry.date)}`;
+          actions.append(link);
+        }
+        row.append(actions);
+        list.append(row);
+      }
     })
     .catch(error => {
       console.error(error);
-      status.textContent = '無法載入上次題目，請重新整理再試一次';
+      status.textContent = '無法載入題目清單，請重新整理再試一次';
     });
 })();

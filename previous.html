@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>上次題目</title>
+  <title>過去題目</title>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="master.css">
@@ -15,7 +15,7 @@
 <body>
   <div class="master-app previous-app">
     <header class="master-header">
-      <h1>上次題目</h1>
+      <h1>過去題目</h1>
       <div class="menu-wrap">
         <button id="menu-button" class="menu-button" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="game-menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -26,6 +26,7 @@
             <span>部件 wordle</span>
           </a>
           <a href="master.html"><svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8v8H4zM4 12h8v8H4zM12 12h8v8h-8z"/><rect x="14" y="3" width="6" height="6" rx=".7" transform="rotate(28 17 6)"/></svg><span>組字達人</span></a>
+          <a href="previous.html"><svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7m2-5v5l3 2"/></svg><span>過去題目</span></a>
           <button id="theme-button" type="button">
             <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
             <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
@@ -35,8 +36,12 @@
       </div>
     </header>
     <main class="previous-content">
-      <p id="previous-status" role="status">正在載入上次題目…</p>
-      <section id="keyboard-review" aria-label="上次題目的部件鍵盤" hidden>
+      <p id="previous-status" role="status">正在載入題目清單…</p>
+      <section id="past-puzzle-list-section">
+        <div id="past-puzzle-list" class="past-puzzle-list"></div>
+      </section>
+      <section id="past-puzzle-review" aria-label="題目紀錄與答案" hidden>
+      <section id="keyboard-review" aria-label="過去題目的部件鍵盤" hidden>
         <div id="previous-keyboard" class="keyboard"></div>
       </section>
       <section id="wordle-review" hidden aria-labelledby="wordle-title">
@@ -61,6 +66,7 @@
         <ul id="uncollected-answers" class="previous-answers" aria-labelledby="uncollected-title"></ul>
         <h3 id="collected-title">已組出的字：</h3>
         <ul id="collected-answers" class="previous-answers" aria-labelledby="collected-title"></ul>
+      </section>
       </section>
     </main>
   </div>

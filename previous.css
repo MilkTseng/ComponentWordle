@@ -31,6 +31,51 @@ html.dark .previous-content section + section {
   font-size: 19px;
 }
 
+.past-puzzle-list {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 430px);
+  margin: 0 auto;
+  text-align: left;
+}
+
+.past-puzzle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d6d3d1;
+  border-radius: 10px;
+  background: #fff;
+}
+
+html.dark .past-puzzle-row {
+  border-color: #3f3f46;
+  background: #18181b;
+}
+
+.past-puzzle-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.past-puzzle-actions button,
+.past-puzzle-actions a {
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #d6d3d1;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 .previous-content h3 {
   font-size: 15px;
 }

@@ -424,6 +424,14 @@
     document.getElementById('btn-share-result')?.addEventListener('click', handleShare);
     const menuButton = document.getElementById('btn-menu');
     const appMenu = document.getElementById('app-menu');
+    if (new URLSearchParams(window.location.search).has('date')) {
+      const wordleLink = document.createElement('a');
+      wordleLink.href = 'index.html';
+      wordleLink.className = 'app-menu-item app-menu-link';
+      wordleLink.setAttribute('role', 'menuitem');
+      wordleLink.innerHTML = '<svg class="game-link-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span>部件 wordle</span>';
+      appMenu?.insertBefore(wordleLink, appMenu.firstElementChild);
+    }
     const closeAppMenu = () => {
       appMenu?.classList.add('hidden');
       menuButton?.setAttribute('aria-expanded', 'false');
@@ -489,7 +497,10 @@
 
   async function startGame() {
     try {
-      const data = await gameProgress.loadGameData(document.getElementById('next-puzzle-time'));
+      const requestedDate = new URLSearchParams(window.location.search).get('date');
+      const data = requestedDate
+        ? (await gameProgress.loadPuzzle(requestedDate))?.data
+        : await gameProgress.loadGameData(document.getElementById('next-puzzle-time'));
       if (!data) {
         showPuzzleStatus('今天沒有安排題目');
         return;
@@ -497,6 +508,11 @@
       if (!gameProgress.hasWordleAnswer(data)) {
         showPuzzleStatus('今天尚未設定部件 wordle 謎底，請從選單前往組字達人');
         return;
+      }
+      if (requestedDate) {
+        const puzzleLabel = document.getElementById('next-puzzle-time');
+        puzzleLabel.textContent = gameProgress.formatActivePuzzleLabel();
+        puzzleLabel.hidden = false;
       }
       targetPuzzle = data.targetPuzzle;
       standaloneComponents = new Set(data.standaloneComponents);
