@@ -213,6 +213,7 @@
               <li>部件可單純相黏（例如：木 + 口 = 杏）</li>
               <li>部件不可共用筆畫（例如：「口 + 口」不能變成「日」）</li>
               <li>筆順無法決定先後者無法組合（例如：「口 + 一」不能變成「日」）</li>
+              <li>能組出的字以<a class="reference-link" href="https://dict.concised.moe.edu.tw/search.jsp?md=1" target="_blank" rel="noopener noreferrer">《簡編本》</a>有收錄者為準</li>
               <li>參考資料：<a class="reference-link" href="https://www.cns11643.gov.tw/search.jsp?ID=7" target="_blank" rel="noopener noreferrer">《全字庫》</a></li>
             </ol>
           </div>
@@ -223,7 +224,7 @@
           <p class="font-bold text-stone-900 dark:text-white text-base sm:text-lg underline underline-offset-4 decoration-stone-400 dark:decoration-zinc-500">
             送出限制
           </p>
-          <p>5 個部件都必須組成合法漢字，但不須成詞</p>
+          <p>5 個部件都必須組成合法漢字，但不須成詞。若部件可單獨成字則不必與其他部件組字</p>
           <p class="text-sm sm:text-[15px] text-stone-500 dark:text-zinc-400">（若送出後出現「？」代表有單獨無法成字的部件）</p>
         </div>
 
@@ -234,15 +235,15 @@
           </p>
           <div class="space-y-2.5">
             <div class="flex items-center gap-3">
-              <span class="w-6 h-6 rounded-md bg-[#5f8d6b] shrink-0"></span>
+              <span class="w-6 h-6 rounded-md tile-correct shrink-0"></span>
               <span><strong>綠色</strong>：謎底包含此部件，且位置正確。</span>
             </div>
             <div class="flex items-center gap-3">
-              <span class="w-6 h-6 rounded-md bg-[#bfa054] shrink-0"></span>
+              <span class="w-6 h-6 rounded-md tile-present shrink-0"></span>
               <span><strong>黃色</strong>：謎底包含此部件，但位置不同。</span>
             </div>
             <div class="flex items-center gap-3">
-              <span class="w-6 h-6 rounded-md bg-[#787c7e] dark:bg-[#222224] shrink-0"></span>
+              <span class="w-6 h-6 rounded-md tile-absent shrink-0"></span>
               <span><strong>灰色</strong>：謎底不包含此部件</span>
             </div>
           </div>

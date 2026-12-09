@@ -40,9 +40,7 @@ html.dark .previous-content section + section {
 }
 
 .past-puzzle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid #d6d3d1;
@@ -58,9 +56,8 @@ html.dark .past-puzzle-row {
 .past-puzzle-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 6px;
 }
 
 .past-puzzle-actions button,
@@ -73,6 +70,7 @@ html.dark .past-puzzle-row {
   color: inherit;
   font-size: 13px;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 

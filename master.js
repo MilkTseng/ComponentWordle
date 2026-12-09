@@ -110,17 +110,17 @@
     if (Array.isArray(saved.revealedHints)) {
       saved.revealedHints.forEach(hint => {
         if (!hint || typeof hint.char !== 'string' || !allCharacters.has(hint.char)) return;
-        const readings = Array.isArray(hint.readings)
-          ? hint.readings.filter(reading => typeof reading === 'string' && reading)
-          : (zhuyinByChar.get(hint.char) || []);
-        if (!readings.length) return;
+        const reading = zhuyinByChar.get(hint.char)?.primary
+          || hint.reading
+          || (Array.isArray(hint.readings) && hint.readings.find(value => typeof value === 'string' && value));
+        if (typeof reading !== 'string' || !reading) return;
         const minimumPartCount = Number(hint.minimumPartCount) === 2 ? 2 : 3;
         const storedPartCount = Number(hint.partCount);
         const partCount = allByPartCount.get(storedPartCount)?.has(hint.char)
           ? storedPartCount
           : getHintPartCount(hint.char, minimumPartCount);
         const cost = hint.cost ?? (hint.minimumPartCount ? minimumPartCount - 1 : partCount);
-        revealedHints.push({ char: hint.char, readings, partCount, cost });
+        revealedHints.push({ char: hint.char, reading, partCount, cost });
         hintedCharacters.add(hint.char);
       });
     }
@@ -574,7 +574,7 @@
       label.textContent = `提示 ${index + 1}（${partCountLabel}）`;
       const readings = document.createElement('strong');
       readings.className = 'hint-result-readings';
-      readings.textContent = hint.readings.join('／');
+      readings.textContent = hint.reading;
       row.append(label, readings);
       list.appendChild(row);
     });
@@ -618,7 +618,7 @@
 
   function getUnhintedHintTargets(partCount) {
     return [...(allByPartCount.get(partCount) || [])].filter(char =>
-      !characters.has(char) && !hintedCharacters.has(char) && zhuyinByChar.get(char)?.length
+      !characters.has(char) && !hintedCharacters.has(char) && zhuyinByChar.get(char)?.primary
     );
   }
 
@@ -635,11 +635,11 @@
     if (!candidates.length) return;
 
     const char = candidates[Math.floor(Math.random() * candidates.length)];
-    const readings = [...zhuyinByChar.get(char)];
+    const reading = zhuyinByChar.get(char).primary;
     hintedCharacters.add(char);
     revealedHints.push({
       char,
-      readings,
+      reading,
       partCount,
     });
     hintCount -= partCount;
@@ -833,6 +833,33 @@
     ? gameProgress.loadPuzzle(requestedDate).then(puzzle => puzzle?.data)
     : gameProgress.loadGameData(document.getElementById('next-puzzle-time'));
 
+  function collectZhuyin(combos) {
+    const byChar = new Map();
+    for (const { char, zhuyin } of combos) {
+      if (!byChar.has(char)) byChar.set(char, { primary: '', readings: new Set() });
+      const entry = byChar.get(char);
+      const primary = zhuyin?.primary;
+      if (typeof primary === 'string' && primary) {
+        if (entry.primary && entry.primary !== primary) {
+          throw new Error(`「${char}」有不一致的主要讀音`);
+        }
+        entry.primary = primary;
+        entry.readings.add(primary);
+      }
+      const readings = Array.isArray(zhuyin) ? zhuyin : zhuyin?.secondary;
+      if (!Array.isArray(readings)) continue;
+      for (const reading of readings) {
+        if (typeof reading === 'string' && reading) entry.readings.add(reading);
+      }
+    }
+
+    return new Map([...byChar].map(([char, { primary, readings }]) => {
+      const selected = primary || readings.values().next().value;
+      readings.delete(selected);
+      return [char, { primary: selected, secondary: [...readings] }];
+    }));
+  }
+
   puzzlePromise
     .then(data => {
       if (!data) {
@@ -845,7 +872,7 @@
         puzzleLabel.hidden = false;
       }
       comboAlternatives = new Map();
-      zhuyinByChar = new Map();
+      zhuyinByChar = collectZhuyin(data.charCombos);
       const validEntries = new Set();
       data.charCombos.forEach(item => {
         const key = item.parts.join('+');
@@ -854,12 +881,6 @@
         if (!allByPartCount.has(item.parts.length)) allByPartCount.set(item.parts.length, new Set());
         allByPartCount.get(item.parts.length).add(item.char);
         allCharacters.add(item.char);
-        if (!zhuyinByChar.has(item.char)) zhuyinByChar.set(item.char, []);
-        (Array.isArray(item.zhuyin) ? item.zhuyin : []).forEach(reading => {
-          if (typeof reading === 'string' && reading && !zhuyinByChar.get(item.char).includes(reading)) {
-            zhuyinByChar.get(item.char).push(reading);
-          }
-        });
         validEntries.add(`${item.parts.length}:${item.char}`);
         maxParts = Math.max(maxParts, item.parts.length);
       });

@@ -6,6 +6,10 @@
   --status-correct-light: #7aa787;
   --status-present-light: #c8b16e;
   --status-absent-light: #96999b;
+  --status-correct: var(--status-correct-light);
+}
+html.dark {
+  --status-correct: #5f8d6b;
 }
 html, body {
   height: 100dvh;
@@ -263,14 +267,13 @@ body {
 .dark .preview-label { color: #71717a; }
 .submit-button,
 .share-button {
-  background: #5f8d6b;
+  background: var(--status-correct);
   color: #fff;
   font-weight: 700;
   letter-spacing: 0.08em;
   transition: background-color 0.12s ease, transform 0.12s ease;
 }
-.submit-button:hover,
-.share-button:hover { background: #527c5d; }
+.share-button:hover { filter: brightness(0.9); }
 .submit-button {
   background: #e5e5ea;
   color: #1d1d1f;
@@ -458,11 +461,10 @@ html:not(.dark) #keyboard-grid .kb-absent { background: var(--status-absent-ligh
 }
 html:not(.dark) .board-tile-result { color: #fff; }
 .tile-correct,
-.dark .tile-correct { background: #5f8d6b; }
+.dark .tile-correct { background: var(--status-correct); }
 .tile-present,
 .dark .tile-present { background: #bfa054; }
 .tile-absent { background: #787c7e; }
-html:not(.dark) .tile-correct { background: var(--status-correct-light); }
 html:not(.dark) .tile-present { background: var(--status-present-light); }
 html:not(.dark) .tile-absent { background: var(--status-absent-light); }
 .dark .tile-absent { background: #222224; }

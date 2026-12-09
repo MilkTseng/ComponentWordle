@@ -266,7 +266,7 @@
         });
         actions.append(reviewButton);
 
-        for (const [label, page] of [['部件 wordle', 'index.html'], ['組字達人', 'master.html']]) {
+        for (const [label, page] of [['玩部件 wordle', 'index.html'], ['玩組字達人', 'master.html']]) {
           const link = document.createElement('a');
           link.textContent = label;
           link.href = `${page}?date=${encodeURIComponent(entry.date)}`;
